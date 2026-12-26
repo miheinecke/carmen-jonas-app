@@ -1,0 +1,17 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "familyApp": {
+      ".read": "auth != null && (auth.uid === 'UID_CARMEN' || auth.uid === 'UID_JONAS')",
+      ".write": "auth != null && (auth.uid === 'UID_CARMEN' || auth.uid === 'UID_JONAS')",
+      ".validate": "newData.hasChildren()"
+    },
+    "sicherung": {
+      ".read": "auth != null && (auth.uid === 'UID_CARMEN' || auth.uid === 'UID_JONAS')",
+      "$stand": {
+        ".write": "auth != null && (auth.uid === 'UID_CARMEN' || auth.uid === 'UID_JONAS') && !data.exists() && newData.exists()"
+      }
+    }
+  }
+}
