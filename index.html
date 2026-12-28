@@ -1139,7 +1139,7 @@
     // ============================================================
     // CONSTANTS – gleiche Storage Keys wie die alte Version, damit Name und Farbschema bleiben
     // ============================================================
-    const APP_VERSION = 'v3.1.0';    // gleich wie CACHE_VERSION in sw.js, steht in den Einstellungen
+    const APP_VERSION = 'v3.1.1';    // gleich wie CACHE_VERSION in sw.js, steht in den Einstellungen
     const STORAGE_KEY = 'carmenJonasAppV2';
     const USER_KEY = 'carmenJonasUserV2';
     const THEME_KEY = 'carmenJonasThemeV2';
@@ -2007,12 +2007,12 @@
             const meal = weekMenu[day] || { zmittag: '', znacht: '' };
             const gefroren = vkGefroren(weekKey, idx);
             contentHtml += '<div class="meal-card" style="display:' + (idx === initialIdx ? 'block' : 'none') + '" data-day="' + idx + '">' +
-                vkTaeglichHtml('Frühstück', 'fruehstueck') +
+                vkTaeglichHtml('Frühstück Carmen', 'fruehstueck') +
                 '<div class="meal-section">' +
                 '<div class="meal-label">Zmittag</div>' +
                 '<div class="meal-name ' + (meal.zmittag ? '' : 'empty') + '" role="button" tabindex="0" onclick="editMeal(\'' + day + '\',\'zmittag\',' + selectedWeek + ')">' + escapeHtml(meal.zmittag || 'nicht geplant') + '</div>' +
                 mealLinkHtml(weekKey, day, 'zmittag') + '</div>' +
-                vkTaeglichHtml('Zvieri', 'zvieri') +
+                vkTaeglichHtml('Zvieri Carmen', 'zvieri') +
                 '<div class="meal-section">' +
                 '<div class="meal-label">Znacht</div>' +
                 '<div class="meal-name ' + (meal.znacht ? '' : 'empty') + '" role="button" tabindex="0" onclick="editMeal(\'' + day + '\',\'znacht\',' + selectedWeek + ')">' + escapeHtml(meal.znacht || 'nicht geplant') + '</div>' +

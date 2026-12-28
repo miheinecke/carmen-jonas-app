@@ -18,7 +18,7 @@ const VK_PLAETZE = [
     { key: 'bitter',  pool: 'bitter',  slot: 'znacht',  tage: [1, 4],    ort: 'frisch' }
 ];
 
-// Jeden Tag gleich, Mengen pro Person und Tag. Wird nicht gespeichert, nur angezeigt und eingekauft.
+// Isst nur Carmen, jeden Tag gleich; Mengen pro Tag, unabhängig von «Kochen für». Wird nicht gespeichert, nur angezeigt und eingekauft.
 // Ein Esslöffel Cottage Cheese ist mit 20 g gerechnet.
 const VK_TAEGLICH = {
     fruehstueck: { name: '3 Eier mit 2 Esslöffeln Cottage Cheese', z: [[3,'Stk','Eier','Milchprodukte'],[40,'g','Cottage Cheese','Milchprodukte']] },
@@ -157,7 +157,7 @@ function vkEinkauf(plan) {
         const r = vkRezept(p.pool, plan.wahl[p.key]);
         dazu(r.z, vkFaktor(p, r, plan));
     });
-    Object.values(VK_TAEGLICH).forEach(m => dazu(m.z, VK_TAGE.length * plan.personen));
+    Object.values(VK_TAEGLICH).forEach(m => dazu(m.z, VK_TAGE.length));
     return [...summe.values()].map(e => ({ text: e.name + ', ' + vkMenge(e.menge, e.einheit), category: e.category }));
 }
 
@@ -242,6 +242,6 @@ function renderVorkochen() {
         '<h3 class="category-header">Am Sonntag kochen</h3><p class="section-hint">Zusammen rund ' + minuten + ' Minuten Arbeit, wenn du eins nach dem anderen machst. Vieles kocht nebeneinander.</p>' +
         kochen.map(karte).join('') +
         '<h3 class="category-header">Frisch gemischt</h3>' + frisch.map(karte).join('') +
-        '<h3 class="category-header">Jeden Tag</h3><p class="section-hint">Frühstück: ' + escapeHtml(VK_TAEGLICH.fruehstueck.name) + '. Zvieri: ' + escapeHtml(VK_TAEGLICH.zvieri.name) + '. Gilt pro Person. Die Zutaten für sieben Tage sind auf der Einkaufsliste dabei.</p>' +
+        '<h3 class="category-header">Jeden Tag für Carmen</h3><p class="section-hint">Frühstück: ' + escapeHtml(VK_TAEGLICH.fruehstueck.name) + '. Zvieri: ' + escapeHtml(VK_TAEGLICH.zvieri.name) + '. Die Zutaten für sieben Tage sind auf der Einkaufsliste dabei.</p>' +
         '<p class="section-hint">Gerichte rasch abkühlen lassen und innert zwei Stunden kühl stellen. Was ab Mittwoch gegessen wird, einfrieren und am Vorabend im Kühlschrank auftauen. Öl, Essig, Senf, Bouillon und Gewürze stehen nicht auf der Einkaufsliste.</p>';
 }
