@@ -516,6 +516,10 @@
 
         /* ==================== TODOS ==================== */
         .todo-meta { display: flex; flex-shrink: 0; flex-direction: column; align-items: flex-end; font-size: 0.875rem; line-height: 1.3; color: var(--text-muted); }
+        .todo-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+        .todo-link, .todo-link-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: none; background: none; font-size: 0.9375rem; overflow-wrap: anywhere; }
+        .todo-link { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+        .todo-link-btn { color: var(--text-muted); }
         .priority-high { color: var(--danger); font-weight: 700; }
         .priority-medium, .priority-low { display: none; }
 
@@ -1147,6 +1151,13 @@
     const FRIDGE_KEY = 'carmenJonasKuehlschrankV2';   // letzte Znacht-Ideen, nur auf diesem Gerät
     const TRIP_KEY = 'carmenJonasReiseV2';        // geöffnete Packliste, bewusst pro Gerät
 
+    // Beim ersten Start nach der alten Version deren Stand auf diesem Gerät aufheben, bevor etwas abgeglichen wird
+    const OLD_COPY_KEY = 'carmenJonasStandVorV3';
+    try {
+        const old = localStorage.getItem(STORAGE_KEY);
+        if (old && !localStorage.getItem(DEVICE_KEY) && !localStorage.getItem(OLD_COPY_KEY)) localStorage.setItem(OLD_COPY_KEY, old);
+    } catch (e) { console.warn('Kopie des alten Stands nicht möglich:', e); }
+
     const FIREBASE_CONFIG = {
         apiKey: "AIzaSyCy0uFn52LJAaSJq-wPBCxWle5l-iQ_gZU",
         authDomain: "carmen-jonas-app.firebaseapp.com",
@@ -1230,7 +1241,7 @@
             (pending ? '\n\nAchtung: Es gibt Änderungen, die noch nicht synchronisiert sind. Sie gehen verloren.' : ''))) return;
         closeSettings();
         firebase.auth().signOut().then(() => {
-            [STORAGE_KEY, API_KEY_STORAGE, DEVICE_KEY, TRIP_KEY, FRIDGE_KEY, ...outboxKeys()].forEach(k => localStorage.removeItem(k));
+            [STORAGE_KEY, API_KEY_STORAGE, DEVICE_KEY, TRIP_KEY, FRIDGE_KEY, OLD_COPY_KEY, ...outboxKeys()].forEach(k => localStorage.removeItem(k));
             location.reload();
         }).catch(err => {
             console.warn('Abmelden fehlgeschlagen:', err);
@@ -1373,6 +1384,7 @@
             checked: !!t.checked,
             priority: ['high', 'medium', 'low'].includes(t.priority) ? t.priority : 'medium',
             assignee: t.assignee || 'beide',
+            ...(docUrl(t.link) ? { link: docUrl(t.link) } : {}),
             ...withPos(t)
         }));
         appData.shopping = toItemList(appData.shopping).map(i => ({
@@ -2192,7 +2204,7 @@
                 inner: '<div class="todo-item">' +
                     '<span class="drag-handle" data-handle>≡</span>' +
                     '<div role="checkbox" tabindex="0" aria-checked="' + !!item.checked + '" aria-label="' + escapeHtml(item.text) + '" class="checkbox ' + (item.checked ? 'checked' : '') + '" onclick="toggleTodo(' + item.id + ')"></div>' +
-                    '<div style="flex:1;min-width:0;"><div class="item-text ' + (item.checked ? 'checked' : '') + '">' + escapeHtml(item.text) + '</div></div>' +
+                    '<div style="flex:1;min-width:0;"><div class="item-text ' + (item.checked ? 'checked' : '') + '">' + escapeHtml(item.text) + '</div>' + todoLinkHtml(item) + '</div>' +
                     '<div class="todo-meta"><span class="todo-priority priority-' + item.priority + '">' + (item.priority === 'high' ? 'Hoch' : item.priority === 'medium' ? 'Mittel' : 'Tief') + '</span>' +
                     '<span class="todo-assignee ' + assigneeClass + '">' + escapeHtml(item.assignee) + '</span></div>' +
                     '<button class="delete-btn" aria-label="' + escapeHtml(item.text) + ' löschen" onclick="deleteTodo(' + item.id + ')">×</button></div>'
@@ -2209,6 +2221,38 @@
         attachDragSort('todo-list', (fromId, toId) => reorderTodo(fromId, toId));
 
         if (total >= 3 && checked === total) maybeFireConfetti('todos-done');
+    }
+
+    // Nur https-Adressen; beim Teilen aus OneDrive kommt manchmal noch Text mit
+    function docUrl(value) {
+        const found = String(value || '').match(/https:\/\/[^\s<>"']+/i);
+        if (!found) return '';
+        try { return new URL(found[0]).href; } catch (e) { return ''; }
+    }
+
+    function docLabel(url) {
+        const host = new URL(url).hostname.replace(/^www\./, '');
+        return /(^|\.)(1drv\.ms|onedrive\.live\.com|onedrive\.com|sharepoint\.com)$/.test(host) ? 'OneDrive öffnen' : host + ' öffnen';
+    }
+
+    function todoLinkHtml(item) {
+        const edit = '<button class="todo-link-btn" aria-label="' + (item.link ? 'Link ändern: ' : 'OneDrive-Link hinzufügen: ') + escapeHtml(item.text) + '" onclick="editTodoLink(' + item.id + ')">';
+        if (!item.link) return item.checked ? '' : '<div class="todo-links">' + edit + '+ OneDrive-Link</button></div>';
+        return '<div class="todo-links"><a class="todo-link" href="' + escapeHtml(item.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(docLabel(item.link)) + '</a>' + edit + 'ändern</button></div>';
+    }
+
+    function editTodoLink(id) {
+        const before = appData.todos.find(i => i.id === id);
+        if (!before) return;
+        const input = prompt('OneDrive-Link einfügen (leer lassen, um ihn zu entfernen):', before.link || '');
+        if (input === null) return;
+        const link = docUrl(input);
+        if (input.trim() && !link) { showToast('Das ist kein gültiger Link. Er muss mit https:// beginnen.'); return; }
+        const item = appData.todos.find(i => i.id === id);
+        if (!item) return;
+        if (link) item.link = link; else delete item.link;
+        saveData();
+        renderTodos();
     }
 
     function filterTodos(filter) {
