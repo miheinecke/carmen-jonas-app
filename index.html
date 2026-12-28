@@ -368,10 +368,11 @@
             font-weight: 600;
         }
         .week-btn.active, .filter-tab.active { color: var(--text); border-bottom-color: currentColor; }
-        .area-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 14px; padding: 4px; border-radius: 16px; background: rgba(27, 42, 58, 0.12); }
-        .area-switch button { min-height: 44px; border: none; border-radius: 12px; background: none; color: var(--ink); font-size: 1.0625rem; font-weight: 700; }
+        .area-switch { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(auto, 1fr); gap: 4px; margin-top: 14px; padding: 4px; border-radius: 16px; background: rgba(27, 42, 58, 0.12); }
+        .area-switch button { min-height: 44px; padding: 0 6px; border: none; border-radius: 12px; background: none; color: var(--ink); font-size: 1.0625rem; font-weight: 700; }
         .area-switch button.active { background: var(--ink); color: #FFFFFF; }
-        .area-count:not(:empty) { margin-left: 8px; font-weight: 500; }
+        .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .area-count:not(:empty) { margin-left: 6px; font-weight: 500; }
 
         /* ==================== MENÜ ==================== */
         .day-chips { display: grid; grid-template-columns: repeat(7, 1fr); margin: 14px -14px 0; }
@@ -976,6 +977,7 @@
             <h2 class="section-title">Todos</h2>
             <div class="area-switch">
                 <button class="active" aria-current="true" onclick="switchTab('todos')">Aufgaben</button>
+                <button onclick="switchTab('projekte')">Projekte</button>
                 <button onclick="switchTab('reinigung')">Putzen<span class="area-count" data-cleaning-due></span></button>
             </div>
             <div class="progress-container" id="todo-progress">
@@ -1001,6 +1003,31 @@
             </div>
             <div id="todo-list"></div>
             <div id="todo-cleaning"></div>
+        </div>
+    </div>
+
+    <!-- ==================== PROJEKTE ==================== -->
+    <div class="section" id="section-projekte">
+        <div class="sheet-top">
+            <h2 class="section-title">Todos</h2>
+            <div class="area-switch">
+                <button onclick="switchTab('todos')">Aufgaben</button>
+                <button class="active" aria-current="true" onclick="switchTab('projekte')">Projekte</button>
+                <button onclick="switchTab('reinigung')">Putzen<span class="area-count" data-cleaning-due></span></button>
+            </div>
+            <div class="progress-text" id="projekt-progress-text"></div>
+        </div>
+        <div class="sheet-body">
+            <div class="add-form">
+                <input type="text" class="add-input" id="projekt-input" aria-label="Neues Projekt" placeholder="Neues Projekt...">
+                <select class="assignee-select" id="projekt-assignee" aria-label="Zuständig">
+                    <option value="beide">Beide</option>
+                    <option value="Carmen">Carmen</option>
+                    <option value="Jonas">Jonas</option>
+                </select>
+                <button class="add-btn plus" onclick="addProjekt()" aria-label="Hinzufügen">+</button>
+            </div>
+            <div id="projekt-list"></div>
         </div>
     </div>
 
@@ -1058,6 +1085,7 @@
             <h2 class="section-title">Todos</h2>
             <div class="area-switch">
                 <button onclick="switchTab('todos')">Aufgaben</button>
+                <button onclick="switchTab('projekte')">Projekte</button>
                 <button class="active" aria-current="true" onclick="switchTab('reinigung')">Putzen<span class="area-count" data-cleaning-due></span></button>
             </div>
             <div class="progress-container" id="cleaning-progress">
@@ -1139,7 +1167,7 @@
     // ============================================================
     // CONSTANTS – gleiche Storage Keys wie die alte Version, damit Name und Farbschema bleiben
     // ============================================================
-    const APP_VERSION = 'v3.1.1';    // gleich wie CACHE_VERSION in sw.js, steht in den Einstellungen
+    const APP_VERSION = 'v3.2.0';    // gleich wie CACHE_VERSION in sw.js, steht in den Einstellungen
     const STORAGE_KEY = 'carmenJonasAppV2';
     const USER_KEY = 'carmenJonasUserV2';
     const THEME_KEY = 'carmenJonasThemeV2';
@@ -1300,7 +1328,7 @@
     // und Beispieleinträge hätten dieselben IDs wie echte Einträge.
     // menuLinks[weekKey][Tag] = { zmittag: 'https://…', znacht: 'https://…' }, parallel zu menu
     // ============================================================
-    const defaultData = { menu: {}, menuLinks: {}, vorkochen: {}, packliste: { trips: {} }, shopping: [], todos: [], reinigung: [] };
+    const defaultData = { menu: {}, menuLinks: {}, vorkochen: {}, packliste: { trips: {} }, shopping: [], todos: [], projekte: [], reinigung: [] };
 
     // ============================================================
     // DATA INTEGRITY (übernommen aus v1)
@@ -1387,6 +1415,14 @@
             assignee: t.assignee || 'beide',
             ...(docUrl(t.link) ? { link: docUrl(t.link) } : {}),
             ...withPos(t)
+        }));
+        appData.projekte = toItemList(appData.projekte).map(p => ({
+            id: p.id,
+            text: p.text,
+            checked: !!p.checked,
+            assignee: p.assignee || 'beide',
+            ...(docUrl(p.link) ? { link: docUrl(p.link) } : {}),
+            ...withPos(p)
         }));
         appData.shopping = toItemList(appData.shopping).map(i => ({
             id: i.id,
@@ -1522,7 +1558,7 @@
     function toCloud(data) {
         const out = JSON.parse(JSON.stringify(data));
         const byId = list => Object.fromEntries(list.map(i => ['i' + i.id, i]));
-        ['shopping', 'todos', 'reinigung'].forEach(k => { out[k] = byId(out[k]); });
+        ['shopping', 'todos', 'projekte', 'reinigung'].forEach(k => { out[k] = byId(out[k]); });
         Object.values(out.packliste.trips).forEach(t => Object.keys(t.categories).forEach(cat => {
             // Firebase speichert keine leeren Objekte → Platzhalter, damit leere Kategorien bleiben
             t.categories[cat] = t.categories[cat].length ? byId(t.categories[cat]) : { leer: true };
@@ -1544,7 +1580,7 @@
             if (items.some((i, n) => n && sortKey(i) < sortKey(items[n - 1]))) items.forEach((i, n) => { i.pos = n + 1; });
             parent[key] = Object.fromEntries(items.map(i => ['i' + i.id, i]));
         };
-        ['shopping', 'todos', 'reinigung'].forEach(k => convert(remote, k));
+        ['shopping', 'todos', 'projekte', 'reinigung'].forEach(k => convert(remote, k));
         Object.values((remote.packliste && remote.packliste.trips) || {}).forEach(t => {
             const cats = t && t.categories;
             if (cats && typeof cats === 'object') Object.keys(cats).forEach(c => convert(cats, c));
@@ -1757,6 +1793,7 @@
         if (currentTab === 'shopping') renderShopping();
         if (currentTab === 'todos') renderTodos();
         if (currentTab === 'packliste') renderPackliste();
+        if (currentTab === 'projekte') renderProjekte();
         if (currentTab === 'reinigung') renderCleaning();
     }
 
@@ -1785,7 +1822,7 @@
     function switchTab(tab) {
         endPackDrag(false);
         currentTab = tab;
-        const navTab = { reinigung: 'todos', vorkochen: 'menu' }[tab] || tab;    // Unterbereiche von Todos und Menü
+        const navTab = { reinigung: 'todos', projekte: 'todos', vorkochen: 'menu' }[tab] || tab;    // Unterbereiche von Todos und Menü
         document.body.dataset.tab = navTab;
         document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
         document.getElementById('section-' + tab).classList.add('active');
@@ -2207,7 +2244,7 @@
                 inner: '<div class="todo-item">' +
                     '<span class="drag-handle" data-handle>≡</span>' +
                     '<div role="checkbox" tabindex="0" aria-checked="' + !!item.checked + '" aria-label="' + escapeHtml(item.text) + '" class="checkbox ' + (item.checked ? 'checked' : '') + '" onclick="toggleTodo(' + item.id + ')"></div>' +
-                    '<div style="flex:1;min-width:0;"><div class="item-text ' + (item.checked ? 'checked' : '') + '">' + escapeHtml(item.text) + '</div>' + todoLinkHtml(item) + '</div>' +
+                    '<div style="flex:1;min-width:0;"><div class="item-text ' + (item.checked ? 'checked' : '') + '">' + escapeHtml(item.text) + '</div>' + docLinkHtml('todos', item) + '</div>' +
                     '<div class="todo-meta"><span class="todo-priority priority-' + item.priority + '">' + (item.priority === 'high' ? 'Hoch' : item.priority === 'medium' ? 'Mittel' : 'Tief') + '</span>' +
                     '<span class="todo-assignee ' + assigneeClass + '">' + escapeHtml(item.assignee) + '</span></div>' +
                     '<button class="delete-btn" aria-label="' + escapeHtml(item.text) + ' löschen" onclick="deleteTodo(' + item.id + ')">×</button></div>'
@@ -2238,24 +2275,26 @@
         return /(^|\.)(1drv\.ms|onedrive\.live\.com|onedrive\.com|sharepoint\.com)$/.test(host) ? 'OneDrive öffnen' : host + ' öffnen';
     }
 
-    function todoLinkHtml(item) {
-        const edit = '<button class="todo-link-btn" aria-label="' + (item.link ? 'Link ändern: ' : 'OneDrive-Link hinzufügen: ') + escapeHtml(item.text) + '" onclick="editTodoLink(' + item.id + ')">';
-        if (!item.link) return item.checked ? '' : '<div class="todo-links">' + edit + '+ OneDrive-Link</button></div>';
+    // Neue Links gibt es nur bei Projekten; ein Todo mit bestehendem Link behält ihn
+    function docLinkHtml(listKey, item) {
+        const edit = '<button class="todo-link-btn" aria-label="' + (item.link ? 'Link ändern: ' : 'OneDrive-Link hinzufügen: ') + escapeHtml(item.text) + '" onclick="editDocLink(\'' + listKey + '\',' + item.id + ')">';
+        if (!item.link) return listKey !== 'projekte' || item.checked ? '' : '<div class="todo-links">' + edit + '+ OneDrive-Link</button></div>';
         return '<div class="todo-links"><a class="todo-link" href="' + escapeHtml(item.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(docLabel(item.link)) + '</a>' + edit + 'ändern</button></div>';
     }
 
-    function editTodoLink(id) {
-        const before = appData.todos.find(i => i.id === id);
+    function editDocLink(listKey, id) {
+        const find = () => appData[listKey].find(i => i.id === id);
+        const before = find();
         if (!before) return;
         const input = prompt('OneDrive-Link einfügen (leer lassen, um ihn zu entfernen):', before.link || '');
         if (input === null) return;
         const link = docUrl(input);
         if (input.trim() && !link) { showToast('Das ist kein gültiger Link. Er muss mit https:// beginnen.'); return; }
-        const item = appData.todos.find(i => i.id === id);
+        const item = find();
         if (!item) return;
         if (link) item.link = link; else delete item.link;
         saveData();
-        renderTodos();
+        renderCurrentTab();
     }
 
     function filterTodos(filter) {
@@ -2323,6 +2362,67 @@
         moveItem(appData.todos, fromIdx, toIdx);
         saveData();
         renderTodos();
+        buzz(10);
+    }
+
+    // ============================================================
+    // PROJEKTE (Längerfristiges, mit Link zu den Dokumenten)
+    // ============================================================
+    function renderProjekte() {
+        const list = appData.projekte, offen = list.filter(p => !p.checked).length;
+        document.getElementById('projekt-progress-text').textContent = !list.length ? '' : offen + (offen === 1 ? ' laufendes Projekt' : ' laufende Projekte');
+        document.getElementById('projekt-list').innerHTML = list.map(item => renderSwipeRow({
+            type: 'projekt',
+            id: item.id,
+            inner: '<div class="todo-item">' +
+                '<span class="drag-handle" data-handle>≡</span>' +
+                '<div role="checkbox" tabindex="0" aria-checked="' + item.checked + '" aria-label="' + escapeHtml(item.text) + '" class="checkbox ' + (item.checked ? 'checked' : '') + '" onclick="toggleProjekt(' + item.id + ')"></div>' +
+                '<div style="flex:1;min-width:0;"><div class="item-text ' + (item.checked ? 'checked' : '') + '">' + escapeHtml(item.text) + '</div>' + docLinkHtml('projekte', item) + '</div>' +
+                '<div class="todo-meta"><span class="todo-assignee">' + escapeHtml(item.assignee) + '</span></div>' +
+                '<button class="delete-btn" aria-label="' + escapeHtml(item.text) + ' löschen" onclick="deleteProjekt(' + item.id + ')">×</button></div>'
+        })).join('') || '<div class="empty-state">Noch keine Projekte</div><p class="section-hint">Für alles, was länger dauert. Zu jedem Projekt kannst du einen Link zum Ordner oder Dokument in OneDrive hinterlegen.</p>';
+        attachSwipeHandlers('projekt-list', deleteProjekt);
+        attachDragSort('projekt-list', reorderProjekt);
+    }
+
+    function addProjekt() {
+        const input = document.getElementById('projekt-input'), text = input.value.trim();
+        if (!text) return;
+        appData.projekte.push({ id: newId(), text: text, checked: false, assignee: document.getElementById('projekt-assignee').value });
+        input.value = '';
+        buzz(8);
+        saveData();
+        renderProjekte();
+    }
+
+    function toggleProjekt(id) {
+        const item = appData.projekte.find(i => i.id === id);
+        if (!item) return;
+        item.checked = !item.checked;
+        buzz(item.checked ? 12 : 6);
+        saveData();
+        renderProjekte();
+    }
+
+    function deleteProjekt(id) {
+        const idx = appData.projekte.findIndex(i => i.id === id);
+        if (idx < 0) return;
+        const snapshot = appData.projekte.splice(idx, 1)[0];
+        saveData();
+        renderProjekte();
+        showToast('Projekt „' + escapeHtml(snapshot.text) + '" gelöscht', () => {
+            appData.projekte.splice(idx, 0, snapshot);
+            saveData();
+            renderCurrentTab();
+        });
+    }
+
+    function reorderProjekt(fromId, toId) {
+        const from = appData.projekte.findIndex(i => i.id === fromId), to = appData.projekte.findIndex(i => i.id === toId);
+        if (from < 0 || to < 0 || from === to) return;
+        moveItem(appData.projekte, from, to);
+        saveData();
+        renderProjekte();
         buzz(10);
     }
 
@@ -3593,7 +3693,7 @@
 
     function renderCleaningCount() {
         const n = dueCleaning().length;
-        document.querySelectorAll('[data-cleaning-due]').forEach(el => { el.textContent = n ? n + ' fällig' : ''; });
+        document.querySelectorAll('[data-cleaning-due]').forEach(el => { el.innerHTML = n ? n + '<span class="visually-hidden"> fällig</span>' : ''; });
     }
 
     // Fälliges aus dem Putzplan direkt unter den Todos
@@ -4095,6 +4195,7 @@
         if (e.key === 'Enter') {
             if (e.target.id === 'shopping-input') addShoppingItem();
             if (e.target.id === 'todo-input') addTodo();
+            if (e.target.id === 'projekt-input') addProjekt();
             if (e.target.id === 'packlist-input') addPacklistItem();
             if (e.target.id === 'cleaning-input') addCleaningItem();
         }
