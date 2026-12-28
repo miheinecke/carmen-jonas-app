@@ -18,6 +18,13 @@ const VK_PLAETZE = [
     { key: 'bitter',  pool: 'bitter',  slot: 'znacht',  tage: [1, 4],    ort: 'frisch' }
 ];
 
+// Jeden Tag gleich, Mengen pro Person und Tag. Wird nicht gespeichert, nur angezeigt und eingekauft.
+// Ein Esslöffel Cottage Cheese ist mit 20 g gerechnet.
+const VK_TAEGLICH = {
+    fruehstueck: { name: '3 Eier mit 2 Esslöffeln Cottage Cheese', z: [[3,'Stk','Eier','Milchprodukte'],[40,'g','Cottage Cheese','Milchprodukte']] },
+    zvieri:      { name: '1 Frucht mit 20 g Nüssen', z: [[1,'Stk','Früchte für Zvieri','Früchte'],[20,'g','Nüsse','Sonstiges']] }
+};
+
 const vkRezept = (pool, id) => REZEPTE[pool].find(r => r.id === id);
 
 function vkPlan(weekKey) {
@@ -140,15 +147,17 @@ const vkFaktor = (platz, r, plan) => platz.tage.length * plan.personen / r.p;
 
 function vkEinkauf(plan) {
     const summe = new Map();
+    const dazu = (zutaten, faktor) => zutaten.forEach(([menge, einheit, name, category]) => {
+        const id = name + '|' + einheit;
+        const e = summe.get(id) || { menge: 0, einheit, name, category };
+        e.menge += menge * faktor;
+        summe.set(id, e);
+    });
     VK_PLAETZE.forEach(p => {
         const r = vkRezept(p.pool, plan.wahl[p.key]);
-        r.z.forEach(([menge, einheit, name, category]) => {
-            const id = name + '|' + einheit;
-            const e = summe.get(id) || { menge: 0, einheit, name, category };
-            e.menge += menge * vkFaktor(p, r, plan);
-            summe.set(id, e);
-        });
+        dazu(r.z, vkFaktor(p, r, plan));
     });
+    Object.values(VK_TAEGLICH).forEach(m => dazu(m.z, VK_TAGE.length * plan.personen));
     return [...summe.values()].map(e => ({ text: e.name + ', ' + vkMenge(e.menge, e.einheit), category: e.category }));
 }
 
@@ -196,6 +205,8 @@ function vkAuftauenHtml() {
 }
 
 // ---------- Ansicht ----------
+const vkTaeglichHtml = (titel, key) => '<div class="meal-section"><div class="meal-label">' + titel + '</div><div class="meal-daily">' + escapeHtml(VK_TAEGLICH[key].name) + '</div></div>';
+
 function renderVorkochen() {
     const weekKey = getWeekKey(selectedWeek), plan = vkPlan(weekKey);
     const sonntag = new Date(weekKey + 'T12:00:00');
@@ -231,5 +242,6 @@ function renderVorkochen() {
         '<h3 class="category-header">Am Sonntag kochen</h3><p class="section-hint">Zusammen rund ' + minuten + ' Minuten Arbeit, wenn du eins nach dem anderen machst. Vieles kocht nebeneinander.</p>' +
         kochen.map(karte).join('') +
         '<h3 class="category-header">Frisch gemischt</h3>' + frisch.map(karte).join('') +
+        '<h3 class="category-header">Jeden Tag</h3><p class="section-hint">Frühstück: ' + escapeHtml(VK_TAEGLICH.fruehstueck.name) + '. Zvieri: ' + escapeHtml(VK_TAEGLICH.zvieri.name) + '. Gilt pro Person. Die Zutaten für sieben Tage sind auf der Einkaufsliste dabei.</p>' +
         '<p class="section-hint">Gerichte rasch abkühlen lassen und innert zwei Stunden kühl stellen. Was ab Mittwoch gegessen wird, einfrieren und am Vorabend im Kühlschrank auftauen. Öl, Essig, Senf, Bouillon und Gewürze stehen nicht auf der Einkaufsliste.</p>';
 }

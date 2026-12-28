@@ -395,6 +395,7 @@
         .day-chip.active { background: var(--ink); color: #FFFFFF; }
         .meal-section { padding: 6px 0 22px; }
         .meal-section + .meal-section { border-top: 1.5px solid var(--border); padding-top: 20px; }
+        .meal-daily { font-size: 1.0625rem; line-height: 1.35; }
         .meal-label { color: var(--text-muted); font-weight: 600; }
         .meal-name { font-size: 2rem; font-weight: 700; line-height: 1.08; letter-spacing: -0.035em; overflow-wrap: anywhere; min-height: 44px; padding: 4px 0; cursor: pointer; }
         .meal-name.empty { color: var(--text-muted); font-weight: 500; }
@@ -1138,7 +1139,7 @@
     // ============================================================
     // CONSTANTS – gleiche Storage Keys wie die alte Version, damit Name und Farbschema bleiben
     // ============================================================
-    const APP_VERSION = 'v3.0.0';    // gleich wie CACHE_VERSION in sw.js, steht in den Einstellungen
+    const APP_VERSION = 'v3.1.0';    // gleich wie CACHE_VERSION in sw.js, steht in den Einstellungen
     const STORAGE_KEY = 'carmenJonasAppV2';
     const USER_KEY = 'carmenJonasUserV2';
     const THEME_KEY = 'carmenJonasThemeV2';
@@ -2006,10 +2007,12 @@
             const meal = weekMenu[day] || { zmittag: '', znacht: '' };
             const gefroren = vkGefroren(weekKey, idx);
             contentHtml += '<div class="meal-card" style="display:' + (idx === initialIdx ? 'block' : 'none') + '" data-day="' + idx + '">' +
+                vkTaeglichHtml('Frühstück', 'fruehstueck') +
                 '<div class="meal-section">' +
                 '<div class="meal-label">Zmittag</div>' +
                 '<div class="meal-name ' + (meal.zmittag ? '' : 'empty') + '" role="button" tabindex="0" onclick="editMeal(\'' + day + '\',\'zmittag\',' + selectedWeek + ')">' + escapeHtml(meal.zmittag || 'nicht geplant') + '</div>' +
                 mealLinkHtml(weekKey, day, 'zmittag') + '</div>' +
+                vkTaeglichHtml('Zvieri', 'zvieri') +
                 '<div class="meal-section">' +
                 '<div class="meal-label">Znacht</div>' +
                 '<div class="meal-name ' + (meal.znacht ? '' : 'empty') + '" role="button" tabindex="0" onclick="editMeal(\'' + day + '\',\'znacht\',' + selectedWeek + ')">' + escapeHtml(meal.znacht || 'nicht geplant') + '</div>' +
